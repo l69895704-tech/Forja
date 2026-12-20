@@ -3,3 +3,7 @@ android/assets/
 android/Temple.apk
 android/*.keystore
 android/*.idsig
+ios/www/
+ios/build/
+ios/Temple.xcodeproj/
+ios/Temple.ipa

@@ -4,10 +4,9 @@ App de disciplina y motivación: hábitos por área, check-in de mañana y cierr
 
 ## Instalar en iPhone
 
-1. Abrí el link de GitHub Pages de este repositorio en **Safari**.
-2. Tocá Compartir y elegí **Agregar a inicio**.
+**App nativa:** cada cambio en `main` arma `Temple.ipa` en una Mac de GitHub (`.github/workflows/ios.yml`) y la publica en Releases, en `ios-latest`. La app no está firmada, así que se instala firmándola con tu Apple ID desde Sideloadly o AltStore.
 
-Se abre en pantalla completa, con su ícono, y funciona sin internet.
+**Desde Safari:** abrí el link de GitHub Pages de este repositorio, tocá Compartir y elegí **Agregar a inicio**.
 
 ## Instalar en Android
 
@@ -18,6 +17,7 @@ Descargá `Temple.apk` de este repositorio y abrilo para instalar.
 - `index.html`: la app completa (HTML, CSS y JavaScript en un solo archivo).
 - `sw.js`, `manifest.webmanifest`, íconos: lo que hace que se instale en el iPhone y funcione sin conexión.
 - `fonts/`: tipografías Inter e Inter Tight incluidas.
+- `ios/`: la app nativa de iPhone (Swift), que muestra `index.html` dentro de un WKWebView con vibración nativa. El proyecto de Xcode se genera con XcodeGen a partir de `ios/project.yml`.
 - `android/`: la app de Android, que muestra `index.html` dentro de un WebView. `android/build.sh` arma y firma `Temple.apk` (necesita los paquetes de Ubuntu `android-sdk-platform-23`, `aapt`, `dalvik-exchange`, `zipalign` y `apksigner`).
 
 Los datos se guardan en el dispositivo. Al cambiar `index.html`, subí la versión en `sw.js` (`temple-v1`, `temple-v2`, …) para que los iPhone tomen la versión nueva.

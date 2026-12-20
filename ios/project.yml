@@ -1,0 +1,25 @@
+name: Temple
+options:
+  bundleIdPrefix: com.temple
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  Temple:
+    type: application
+    platform: iOS
+    sources:
+      - path: Temple
+      - path: www
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.temple.disciplina
+        PRODUCT_NAME: Temple
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Temple/Info.plist
+        SWIFT_VERSION: "5.0"

@@ -1,0 +1,54 @@
+# Builds the iPhone app (Temple.ipa, unsigned) on a GitHub Mac and attaches it to the "ios-latest" release.
+name: iPhone
+
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'fonts.css', 'fonts/**', 'ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Copiar la app al proyecto
+        run: |
+          mkdir -p ios/www
+          cp index.html fonts.css ios/www/
+          cp -R fonts ios/www/
+
+      - name: Generar el proyecto de Xcode
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+
+      - name: Compilar
+        run: |
+          cd ios
+          xcodebuild -project Temple.xcodeproj -target Temple -configuration Release -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
+      - name: Armar Temple.ipa
+        run: |
+          cd ios/build/Release-iphoneos
+          mkdir -p Payload
+          cp -R Temple.app Payload/
+          zip -qry ../../Temple.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Temple-ipa
+          path: ios/Temple.ipa
+
+      - name: Publicar en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete ios-latest --yes --cleanup-tag || true
+          gh release create ios-latest ios/Temple.ipa --title "Temple para iPhone" \
+            --notes "App de iPhone sin firmar (commit ${GITHUB_SHA::7}). Se instala firmándola con tu Apple ID desde Sideloadly o AltStore."
