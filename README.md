@@ -17,7 +17,7 @@ Descargá `Temple.apk` de este repositorio y abrilo para instalar.
 - `index.html`: la app completa (HTML, CSS y JavaScript en un solo archivo).
 - `sw.js`, `manifest.webmanifest`, íconos: lo que hace que se instale en el iPhone y funcione sin conexión.
 - `fonts/`: tipografías Inter e Inter Tight incluidas.
-- `vendor/mediapipe/`: el detector de postura (MediaPipe Pose Landmarker lite, licencia Apache 2.0) que cuenta repeticiones con la cámara, todo dentro del teléfono.
+- `vendor/mediapipe/`: el detector de postura (MediaPipe Pose Landmarker full, licencia Apache 2.0) que cuenta repeticiones con la cámara, todo dentro del teléfono.
 - `ios/`: la app nativa de iPhone (Swift), que muestra `index.html` dentro de un WKWebView con vibración nativa. El proyecto de Xcode se genera con XcodeGen a partir de `ios/project.yml`.
 - `android/`: la app de Android, que muestra `index.html` dentro de un WebView. `android/build.sh` arma y firma `Temple.apk` (necesita los paquetes de Ubuntu `android-sdk-platform-23`, `aapt`, `dalvik-exchange`, `zipalign` y `apksigner`).
 

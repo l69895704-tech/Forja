@@ -339,6 +339,8 @@ input[type=range]{width:100%;height:44px;accent-color:var(--acc);touch-action:pa
 .camv .pill{background:rgba(0,0,0,.6);color:#fff;border-radius:99px;padding:8px 12px;font-weight:600;font-size:14px;white-space:nowrap}
 .camv .cmsg{position:absolute;left:0;right:0;bottom:0;padding:18px 16px;background:linear-gradient(transparent,rgba(0,0,0,.7));color:#fff;font-weight:700;font-size:18px;text-align:center}
 .camv .cmsg.ok{color:#7dffb0}
+.dbar{position:absolute;right:14px;top:96px;bottom:76px;width:10px;border-radius:9px;background:rgba(255,255,255,.25);overflow:hidden}
+.dbar i{position:absolute;inset:0;background:linear-gradient(0deg,#ff7b47,#7dffb0);transform-origin:top;transform:scaleY(0);transition:transform .08s linear}
 .camtip{color:var(--mut);font-size:14px;margin:10px 0 0;text-align:center}
 .cring{width:min(74vw,290px);aspect-ratio:1;position:relative;margin:10px auto 0}
 .cring svg{width:100%;height:100%;transform:rotate(-90deg)}
@@ -446,7 +448,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--acc);touch-action:pa
   <div class="exgrid" id="exGrid"></div>
   <div class="sec"><h2>Series de hoy</h2></div>
   <ul class="fl" id="woList"></ul>
-  <p class="note">Con cámara, apoyá el celular lejos y que se te vea el cuerpo. La imagen se procesa en el teléfono y no se guarda ni se envía.</p>
+  <p class="note">Con cámara, apoyá el celular lejos y que se te vea el cuerpo. La imagen se procesa en el teléfono y no se guarda ni se envía. La barra del costado muestra cuánto bajaste: la repetición cuenta cuando llega abajo y volvés arriba.</p>
 </section>
 
 <section id="v-foco" hidden>
@@ -1067,31 +1069,44 @@ function renderTrain(){
 
 /* pose: MediaPipe runs on the phone; the camera image never leaves it */
 const CONN=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
-function ang(a,b,c){const d=Math.abs(Math.atan2(a.y-b.y,a.x-b.x)-Math.atan2(c.y-b.y,c.x-b.x))*180/Math.PI;return d>180?360-d:d}
+function ang(a,b,c){const ux=a.x-b.x,uy=a.y-b.y,uz=(a.z||0)-(b.z||0),vx=c.x-b.x,vy=c.y-b.y,vz=(c.z||0)-(b.z||0),d=Math.hypot(ux,uy,uz)*Math.hypot(vx,vy,vz);return d?Math.acos(Math.max(-1,Math.min(1,(ux*vx+uy*vy+uz*vz)/d)))*180/Math.PI:180}
 const vis=(lm,ids)=>ids.reduce((s,i)=>s+(lm[i].visibility==null?1:lm[i].visibility),0)/ids.length;
-function jointAng(lm,l3,r3,both){const vl=vis(lm,l3),vr=vis(lm,r3);
-  if(both){const a=[];if(vl>.5)a.push(ang(lm[l3[0]],lm[l3[1]],lm[l3[2]]));if(vr>.5)a.push(ang(lm[r3[0]],lm[r3[1]],lm[r3[2]]));return a.length?Math.min(...a):null}
-  const t=vl>=vr?l3:r3;return Math.max(vl,vr)<.5?null:ang(lm[t[0]],lm[t[1]],lm[t[2]])}
+// Joint angle in 3D (world landmarks, in meters), so it does not depend on where the phone is.
+// Uses the clearly visible side; when both sides are clear it averages them (or takes the more bent one with mode 'min').
+function jointAng(lm,wl,l3,r3,mode){const P3=wl||lm,vl=vis(lm,l3),vr=vis(lm,r3),al=()=>ang(P3[l3[0]],P3[l3[1]],P3[l3[2]]),ar=()=>ang(P3[r3[0]],P3[r3[1]],P3[r3[2]]);
+  if(vl>.7&&vr>.7)return mode==='min'?Math.min(al(),ar()):(al()+ar())/2;
+  if(Math.max(vl,vr)<.6)return null;return vl>=vr?al():ar()}
 const torso=lm=>Math.abs((lm[23].y+lm[24].y-lm[11].y-lm[12].y)/2)||1;
 const ELB=[[11,13,15],[12,14,16]],KNEE=[[23,25,27],[24,26,28]],HIP=[[11,23,25],[12,24,26]];
 const CAM={
- push:{f:lm=>jointAng(lm,...ELB),lo:95,hi:150,cue:['Bajá el pecho','Empujá arriba']},
- squat:{f:lm=>jointAng(lm,...KNEE),lo:105,hi:160,cue:['Bajá','Subí']},
- lunge:{f:lm=>jointAng(lm,...KNEE,true),lo:105,hi:155,cue:['Bajá la rodilla','Subí']},
- situp:{f:lm=>jointAng(lm,...HIP),lo:75,hi:105,cue:['Subí','Bajá']},
- curl:{f:lm=>jointAng(lm,...ELB),lo:55,hi:140,cue:['Subí la pesa','Bajá del todo']},
- pull:{f:lm=>jointAng(lm,...ELB),lo:80,hi:150,cue:['Subí','Bajá del todo']},
- bridge:{f:lm=>{const a=jointAng(lm,...HIP);return a==null?null:-a},lo:-165,hi:-140,cue:['Subí la cadera','Bajá']},
- press:{f:lm=>vis(lm,[11,12,15,16])<.5?null:-((lm[11].y+lm[12].y-lm[15].y-lm[16].y)/2)/torso(lm),lo:-.55,hi:-.1,cue:['Arriba','Abajo']},
- jack:{f:lm=>vis(lm,[11,12,15,16])<.5?null:-Math.min(lm[11].y-lm[15].y,lm[12].y-lm[16].y)/torso(lm),lo:-.3,hi:.15,cue:['Brazos arriba','Cerrá']},
- knees:{f:lm=>vis(lm,[23,24,25,26])<.5?null:-Math.max(lm[23].y-lm[25].y,lm[24].y-lm[26].y)/torso(lm),lo:.4,hi:.65,cue:['Rodilla arriba','Bajá']},
- plank:{t:1,ok:lm=>{const a=jointAng(lm,[11,23,27],[12,24,28]);if(a==null)return null;const sh=lm[11].visibility>=lm[12].visibility?lm[11]:lm[12],an=lm[27].visibility>=lm[28].visibility?lm[27]:lm[28];return a>155&&Math.abs(sh.y-an.y)<Math.abs(sh.x-an.x)},cue:['Poné el cuerpo recto','Bien, mantené']},
- wall:{t:1,ok:lm=>{const a=jointAng(lm,...KNEE);return a==null?null:a>65&&a<120},cue:['Bajá a 90 grados','Bien, mantené']}};
-// rep counter: a rep is the value dropping below lo and coming back above hi
-function repMachine(def){return{st:'top',ema:null,last:0,feed(v,now){if(v==null)return false;this.ema=this.ema==null?v:this.ema*.45+v*.55;const x=this.ema;
-  if(this.st==='top'){if(x<def.lo)this.st='bot';return false}
-  if(x>def.hi&&now-this.last>350){this.st='top';this.last=now;return true}return false}}}
-
+ push:{f:(lm,wl)=>jointAng(lm,wl,...ELB),lo:90,hi:155,min:700,cue:['Bajá el pecho','Empujá arriba']},
+ squat:{f:(lm,wl)=>jointAng(lm,wl,...KNEE),lo:100,hi:160,min:800,cue:['Bajá','Subí']},
+ lunge:{f:(lm,wl)=>jointAng(lm,wl,...KNEE,'min'),lo:100,hi:155,min:800,cue:['Bajá la rodilla','Subí']},
+ situp:{f:(lm,wl)=>jointAng(lm,wl,...HIP),lo:70,hi:110,min:800,cue:['Subí','Bajá']},
+ curl:{f:(lm,wl)=>jointAng(lm,wl,...ELB,'min'),lo:55,hi:145,min:700,cue:['Subí la pesa','Bajá del todo']},
+ pull:{f:(lm,wl)=>jointAng(lm,wl,...ELB),lo:80,hi:150,min:900,cue:['Subí','Bajá del todo']},
+ bridge:{f:(lm,wl)=>{const a=jointAng(lm,wl,...HIP);return a==null?null:-a},lo:-165,hi:-140,min:800,cue:['Subí la cadera','Bajá']},
+ press:{f:lm=>vis(lm,[11,12,15,16])<.6?null:-((lm[11].y+lm[12].y-lm[15].y-lm[16].y)/2)/torso(lm),lo:-.6,hi:-.1,min:700,cue:['Arriba','Abajo']},
+ jack:{f:lm=>vis(lm,[11,12,15,16])<.6?null:-Math.min(lm[11].y-lm[15].y,lm[12].y-lm[16].y)/torso(lm),lo:-.3,hi:.2,min:450,cue:['Brazos arriba','Cerrá']},
+ knees:{f:lm=>vis(lm,[23,24,25,26])<.6?null:-Math.max(lm[23].y-lm[25].y,lm[24].y-lm[26].y)/torso(lm),lo:.35,hi:.65,min:300,cue:['Rodilla arriba','Bajá']},
+ plank:{t:1,ok:(lm,wl)=>{const a=jointAng(lm,wl,[11,23,27],[12,24,28]);if(a==null)return null;const sh=lm[11].visibility>=lm[12].visibility?lm[11]:lm[12],an=lm[27].visibility>=lm[28].visibility?lm[27]:lm[28];return a>155&&Math.abs(sh.y-an.y)<Math.abs(sh.x-an.x)},cue:['Poné el cuerpo recto','Bien, mantené']},
+ wall:{t:1,ok:(lm,wl)=>{const a=jointAng(lm,wl,...KNEE);return a==null?null:a>65&&a<120},cue:['Bajá a 90 grados','Bien, mantené']}};
+// Rep counter, made to not count extra:
+// - each reading goes through a median of 5 frames, then smoothing
+// - you must be seen at the top position first (it never counts the first time you stand up)
+// - each position (bottom, then top) must hold for 3 frames in a row
+// - a rep needs a minimum time, and losing you from view resets it
+function repMachine(def){return{st:'init',buf:[],ema:null,last:0,dwell:0,miss:0,
+  feed(v,now){
+    if(v==null){if(++this.miss>10){this.st='init';this.buf=[];this.ema=null;this.dwell=0}return false}
+    this.miss=0;this.buf.push(v);if(this.buf.length>5)this.buf.shift();
+    const m=this.buf.slice().sort((a,b)=>a-b)[this.buf.length>>1];
+    this.ema=this.ema==null?m:this.ema*.5+m*.5;const x=this.ema;this.x=x;
+    const go=this.st==='top'?x<def.lo:x>def.hi;
+    this.dwell=go?this.dwell+1:0;if(this.dwell<3)return false;this.dwell=0;
+    if(this.st==='init'){this.st='top';return false}
+    if(this.st==='top'){this.st='bot';return false}
+    this.st='top';if(now-this.last<(def.min||600))return false;this.last=now;return true}}}
 const cam={stream:null,pose:null,raf:0,lastT:-1,facing:'user',loading:null,lock:null};
 async function fetchProg(url,on,base,total){const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);const len=+r.headers.get('content-length')||0;
   if(!r.body||!r.body.getReader){const b=new Uint8Array(await r.arrayBuffer());on(base+b.length,total);return b}
@@ -1102,11 +1117,11 @@ function loadPose(on){
   if(cam.loading)return cam.loading;
   cam.loading=(async()=>{
     const mod=await import('./vendor/mediapipe/vision_bundle.mjs');
-    const MB=1048576,total=21*MB;
+    const MB=1048576,total=24.2*MB;
     await fetchProg('vendor/mediapipe/wasm/vision_wasm_internal.wasm',on,0,total).catch(()=>{});
-    const model=await fetchProg('vendor/mediapipe/pose_landmarker_lite.task',on,15*MB,total);
+    const model=await fetchProg('vendor/mediapipe/pose_landmarker_full.task',on,15*MB,total);
     const files=await mod.FilesetResolver.forVisionTasks(new URL('vendor/mediapipe/wasm',location.href).href);
-    const opts=d=>({baseOptions:{modelAssetBuffer:model,delegate:d},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.5,minPosePresenceConfidence:.5,minTrackingConfidence:.5});
+    const opts=d=>({baseOptions:{modelAssetBuffer:model,delegate:d},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.6,minPosePresenceConfidence:.6,minTrackingConfidence:.6});
     try{cam.pose=await mod.PoseLandmarker.createFromOptions(files,opts('GPU'))}catch(e){cam.pose=await mod.PoseLandmarker.createFromOptions(files,opts('CPU'))}
     return cam.pose})();
   cam.loading.catch(()=>{cam.loading=null});
@@ -1127,7 +1142,7 @@ function renderWk(){
   stopCam();const e=W.ex;let h=wkHead(e.n,setLabel());
   if(e.cam)h+='<div class="seg" id="wkMode" style="margin-bottom:4px"><span class="knob"></span><button data-m="cam" aria-pressed="'+(W.mode==='cam')+'">Cámara</button><button data-m="manual" aria-pressed="'+(W.mode==='manual')+'">Manual</button></div>';
   if(W.mode==='cam'){
-    h+='<div class="camv'+(cam.facing==='user'?' mir':'')+'" id="camv"><video id="vid" playsinline muted autoplay></video><canvas id="cv"></canvas><div class="hud"><span class="cbig" id="camN">'+(e.t?mmss(W.secs):W.n)+'</span><span class="pill" id="camS">Preparando…</span></div><div class="cmsg" id="camM"></div></div>'+
+    h+='<div class="camv'+(cam.facing==='user'?' mir':'')+'" id="camv"><video id="vid" playsinline muted autoplay></video><canvas id="cv"></canvas><div class="hud"><span class="cbig" id="camN">'+(e.t?mmss(W.secs):W.n)+'</span><span class="pill" id="camS">Preparando…</span></div><div class="cmsg" id="camM"></div>'+(e.t?'':'<div class="dbar"><i id="depth"></i></div>')+'</div>'+
        '<p class="camtip">'+esc(e.tip||'')+'</p><div class="wkfoot"><button class="btn soft" id="flip">Girar cámara</button><button class="btn acc" id="saveSet">Guardar serie</button></div>';
   }else if(e.t){
     h+='<button class="tapper" id="tap" data-nosnd aria-label="Empezar o pausar"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="56" fill="none" stroke="var(--sf2)" stroke-width="5"/><circle id="tapArc" cx="60" cy="60" r="56" fill="none" stroke="url(#rg)" stroke-width="5" stroke-linecap="round" stroke-dasharray="351.9" stroke-dashoffset="351.9"/></svg><span><span class="n" id="tapN" style="font-size:clamp(60px,18vw,84px)">'+mmss(W.secs)+'</span><small id="tapG">Tocá para empezar</small></span></button>'+
@@ -1184,17 +1199,19 @@ async function startCam(){
     const Wd=v.videoWidth,Hd=v.videoHeight;if(cv.width!==Wd){cv.width=Wd;cv.height=Hd}
     const g=cv.getContext('2d');g.clearRect(0,0,Wd,Hd);
     const raw=r&&r.landmarks&&r.landmarks[0];
-    if(!raw){M('Ponete en cuadro, que se te vea entero');S('Buscándote');lastTs=0;return}
-    const lm=raw.map(l=>({x:l.x*Wd,y:l.y*Hd,visibility:l.visibility}));
+    if(!raw){if(cam.rm)cam.rm.feed(null,now);M('Ponete en cuadro, que se te vea entero');S('Buscándote');lastTs=0;return}
+    const lm=raw.map(l=>({x:l.x*Wd,y:l.y*Hd,visibility:l.visibility})),wl=r.worldLandmarks&&r.worldLandmarks[0];
     g.lineWidth=Math.max(3,Wd/110);g.lineCap='round';g.strokeStyle='#ff5a3c';
     CONN.forEach(([a,b])=>{if(vis(lm,[a,b])<.4)return;g.beginPath();g.moveTo(lm[a].x,lm[a].y);g.lineTo(lm[b].x,lm[b].y);g.stroke()});
     g.fillStyle='#fff';[11,12,13,14,15,16,23,24,25,26,27,28].forEach(i=>{if((lm[i].visibility||0)<.4)return;g.beginPath();g.arc(lm[i].x,lm[i].y,Math.max(4,Wd/90),0,7);g.fill()});
-    if(def.t){const ok=def.ok(lm);const dt=lastTs?(now-lastTs)/1000:0;lastTs=now;
+    if(def.t){const ok=def.ok(lm,wl);const dt=lastTs?(now-lastTs)/1000:0;lastTs=now;
       if(ok==null){M('Que se te vea el cuerpo entero');S('Buscándote');return}
       if(ok){const prev=W.secs;W.secs+=Math.min(dt,.25);if(Math.floor(W.secs)!==Math.floor(prev)){const s=Math.floor(W.secs);if(s%10===0)say(s<60?s+' segundos':mmss(s).replace(/^0/,'')+' minutos')}M(def.cue[1],true);S('Contando')}else{M(def.cue[0]);S('En pausa')}
       updWk();return}
-    const v2=def.f(lm);if(v2==null){M('Que se te vea entero');S('Buscándote');return}
-    S('Contando');if(cam.rm.feed(v2,now))addRep();M(cam.rm.st==='top'?def.cue[0]:def.cue[1],cam.rm.st==='bot')};
+    const v2=def.f(lm,wl);if(cam.rm.feed(v2,now))addRep();if(v2==null){M('Que se te vea entero');S('Buscándote');return}
+    const dp=$('depth');if(dp&&cam.rm.x!=null)dp.style.transform='scaleY('+Math.max(0,Math.min(1,(def.hi-cam.rm.x)/(def.hi-def.lo)))+')';
+    if(cam.rm.st==='init'){S('Preparado');M('Ponete en la posición de arriba para empezar');return}
+    S('Contando');M(cam.rm.st==='top'?def.cue[0]:def.cue[1],cam.rm.st==='bot')};
   loop();
 }
 $('wkIn').addEventListener('click',e=>{
