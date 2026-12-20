@@ -13,6 +13,7 @@
 	<key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key><true/>
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
+	<key>NSCameraUsageDescription</key><string>Temple usa la cámara para contar tus repeticiones. La imagen se procesa en el teléfono y no se guarda.</string>
 	<key>UILaunchScreen</key><dict/>
 	<key>UIRequiresFullScreen</key><true/>
 	<key>UIRequiredDeviceCapabilities</key><array><string>arm64</string></array>

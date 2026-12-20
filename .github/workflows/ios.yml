@@ -4,7 +4,7 @@ name: iPhone
 on:
   push:
     branches: [main]
-    paths: ['index.html', 'fonts.css', 'fonts/**', 'ios/**', '.github/workflows/ios.yml']
+    paths: ['index.html', 'fonts.css', 'fonts/**', 'vendor/**', 'ios/**', '.github/workflows/ios.yml']
   workflow_dispatch:
 
 permissions:
@@ -20,7 +20,7 @@ jobs:
         run: |
           mkdir -p ios/www
           cp index.html fonts.css ios/www/
-          cp -R fonts ios/www/
+          cp -R fonts vendor ios/www/
 
       - name: Generar el proyecto de Xcode
         run: |

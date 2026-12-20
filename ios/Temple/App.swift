@@ -40,7 +40,8 @@ final class BundleSchemeHandler: NSObject, WKURLSchemeHandler {
         switch ext.lowercased() {
         case "html": return "text/html; charset=utf-8"
         case "css": return "text/css; charset=utf-8"
-        case "js": return "text/javascript; charset=utf-8"
+        case "js", "mjs": return "text/javascript; charset=utf-8"
+        case "wasm": return "application/wasm"
         case "woff2": return "font/woff2"
         case "png": return "image/png"
         case "json", "webmanifest": return "application/json"
